@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crescent School - View Syllabus Data</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0; padding: 20px;
+      background: #f0f3f4;
+      color: #34495e;
+    }
+    header {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #16a085;
+    }
+    .dataset {
+      border: 2px solid #2980b9;
+      border-radius: 8px;
+      margin-bottom: 30px;
+      padding: 15px;
+      background-color: #ebf5fb;
+      box-shadow: 2px 3px 6px rgba(0,0,0,0.1);
+    }
+    .dataset h3 {
+      margin-top: 0;
+      color: #2980b9;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      table-layout: fixed;
+    }
+    th, td {
+      border: 1px solid #7f8c8d;
+      padding: 8px;
+      text-align: center;
+      word-wrap: break-word;
+    }
+    th {
+      background-color: #16a085;
+      color: white;
+      font-weight: 700;
+    }
+    td.subject-cell {
+      font-weight: 600;
+      background-color: #d0ece7;
+    }
+  </style>
+</head>
+<body>
+  <header>Crescent School - Stored Syllabus Data</header>
+  <div id="data-container">Loading data...</div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBBIG7IpuY8Hc3E0_zcEyon06an8ll6TGw",
+      authDomain: "school-test-4b350.firebaseapp.com",
+      projectId: "school-test-4b350",
+      storageBucket: "school-test-4b350.firebasestorage.app",
+      messagingSenderId: "557567714700",
+      appId: "1:557567714700:web:be0df02162246ee5d5a2a9"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const dataContainer = document.getElementById('data-container');
+
+    async function loadSyllabusData() {
+      dataContainer.innerHTML = "Loading data...";
+      try {
+        const snapshot = await db.collection('syllabusTracking').get();
+        if(snapshot.empty){
+          dataContainer.innerHTML = "<p>No syllabus data found in database.</p>";
+          return;
+        }
+
+        dataContainer.innerHTML = "";
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const div = document.createElement('div');
+          div.className = 'dataset';
+
+          div.innerHTML = `<h3>Class / Section: ${data.classSection || "N/A"}</h3>`;
+          if(!data.subjects || !data.months) {
+            div.appendChild(document.createTextNode("Invalid data format."));
+            dataContainer.appendChild(div);
+            return;
+          }
+
+          const table = document.createElement('table');
+          // Headers
+          const trHead1 = document.createElement('tr');
+          const trHead2 = document.createElement('tr');
+
+          let emptyTh = document.createElement('th');
+          emptyTh.rowSpan = 2;
+          emptyTh.style.width = "140px";
+          emptyTh.textContent = "Subject/Course";
+          trHead1.appendChild(emptyTh);
+
+          data.months.forEach(month => {
+            let th = document.createElement('th');
+            th.colSpan = 4;
+            th.style.backgroundColor = '#2980b9';
+            th.style.color = 'white';
+            th.textContent = month;
+            trHead1.appendChild(th);
+
+            ["Course","Completed","Notebook","Workbook"].forEach(sub => {
+              let subTh = document.createElement('th');
+              subTh.textContent = sub;
+              subTh.style.backgroundColor = '#3498db';
+              subTh.style.color = '#fff';
+              trHead2.appendChild(subTh);
+            });
+          });
+
+          table.appendChild(trHead1);
+          table.appendChild(trHead2);
+
+          data.subjects.forEach(subjectObj => {
+            let tr = document.createElement('tr');
+            let tdSubject = document.createElement('td');
+            tdSubject.className = "subject-cell";
+            tdSubject.textContent = subjectObj.subject;
+            tr.appendChild(tdSubject);
+
+            data.months.forEach(month => {
+              let monthData = subjectObj.months[month] || {course:"", completed:"", notebook:"", workbook:""};
+              ["course", "completed", "notebook", "workbook"].forEach(type => {
+                let td = document.createElement('td');
+                td.textContent = monthData[type] || "";
+                tr.appendChild(td);
+              });
+            });
+
+            table.appendChild(tr);
+          });
+          div.appendChild(table);
+          dataContainer.appendChild(div);
+        });
+      } catch(err){
+        dataContainer.innerHTML = "Error loading data: "+err.message;
+      }
+    }
+
+    loadSyllabusData();
+  </script>
+</body>
+</html>

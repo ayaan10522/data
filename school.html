@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crescent School Syllabus Tracker</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0; padding: 0;
+      background: linear-gradient(45deg, #34495e, #2980b9);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      background: #1abc9c;
+      width: 100%;
+      text-align: center;
+      padding: 20px 0;
+      font-size: 2rem;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    main {
+      max-width: 1200px;
+      width: 100%;
+      background: #ecf0f1;
+      color: #2c3e50;
+      border-radius: 10px;
+      padding: 20px;
+      margin: 20px auto;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      min-height: 600px;
+    }
+    .nav-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    button {
+      background: #2980b9;
+      border: none;
+      padding: 12px 24px;
+      color: white;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #1abc9c;
+    }
+    #content-area {
+      overflow-x: auto;
+    }
+    input, textarea {
+      font-family: inherit;
+      font-size: 1rem;
+      border-radius: 4px;
+      padding: 6px 8px;
+      border: 1px solid #ccc;
+      width: 100%;
+      box-sizing: border-box;
+      resize: vertical;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      table-layout: fixed;
+    }
+    th, td {
+      border: 1px solid #bdc3c7;
+      padding: 8px;
+      text-align: center;
+      vertical-align: middle;
+      word-wrap: break-word;
+    }
+    th {
+      background-color: #16a085;
+      color: white;
+      font-weight: 700;
+    }
+    .valid-match {
+      background-color: #d4edda !important; /* Green */
+      color: #155724 !important;
+    }
+    .invalid-match {
+      background-color: #f8d7da !important; /* Red */
+      color: #721c24 !important;
+    }
+    #class-section {
+      margin-bottom: 10px;
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+    .hidden {
+      display: none;
+    }
+    label {
+      font-weight: 600;
+      margin-right: 8px;
+    }
+    .file-input {
+      margin: 10px 0;
+    }
+    .preview-container {
+      margin-top: 15px;
+      overflow-x: auto;
+      max-height: 450px;
+    }
+    .message {
+      margin: 10px 0;
+      font-weight: 600;
+      color: #c0392b;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    Crescent School - Syllabus Tracker
+  </header>
+  <main>
+    <div class="nav-buttons">
+      <button id="btn-create-new">Create New</button>
+      <button id="btn-update">Update</button>
+      <button id="btn-add-db">Add to Database</button>
+    </div>
+
+    <div id="content-area">
+      <!-- Dynamic Content will load here -->
+    </div>
+  </main>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+<script>
+  //---------------- Firebase Initialization ----------------
+  const firebaseConfig = {
+    apiKey: "AIzaSyBBIG7IpuY8Hc3E0_zcEyon06an8ll6TGw",
+    authDomain: "school-test-4b350.firebaseapp.com",
+    projectId: "school-test-4b350",
+    storageBucket: "school-test-4b350.firebasestorage.app",
+    messagingSenderId: "557567714700",
+    appId: "1:557567714700:web:be0df02162246ee5d5a2a9"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  //------------------ Global Variables -------------------
+  const months = ["January", "February", "March", "April", "May","June","July","August","September","October","November", "December"];
+  const syllMonths = ["June","July","August","September","October","November","December","January","February","March","April"];
+  const contentArea = document.getElementById('content-area');
+
+  // Create New Page Content ------------------------------
+  function createNewPage () {
+    contentArea.innerHTML = '';
+    // Heading input
+    const headingContainer = document.createElement('div');
+    headingContainer.id = "class-section";
+    headingContainer.innerHTML = `
+      <label for="class-section-input">Class / Section Details:</label>
+      <input type="text" id="class-section-input" placeholder="e.g. STD 6 - A" style="width:250px;" />
+    `;
+    contentArea.appendChild(headingContainer);
+
+    // Create table container
+    const tableContainer = document.createElement('div');
+    tableContainer.style.overflowX = "auto";
+    contentArea.appendChild(tableContainer);
+
+    // Generate Table
+    const table = document.createElement('table');
+    table.id = 'syllabus-table-new';
+
+    // First row headers: Months with sub-columns (Course, Completed, Notebook, Workbook)
+    let headerRow1 = document.createElement('tr');
+    let headerRow2 = document.createElement('tr');
+
+    // First column header - empty for course labels row
+    let emptyTh = document.createElement('th');
+    emptyTh.rowSpan = 2;
+    emptyTh.style.width = "140px";
+    emptyTh.textContent = "Subject/Course";
+    headerRow1.appendChild(emptyTh);
+
+    syllMonths.forEach(month => {
+      let th = document.createElement('th');
+      th.colSpan = 4;
+      th.style.backgroundColor = '#2980b9';
+      th.style.color = 'white';
+      th.textContent = month;
+      headerRow1.appendChild(th);
+
+      // Sub columns for each month
+      ["Course","Completed","Notebook","Workbook"].forEach(sub => {
+        let subTh = document.createElement('th');
+        subTh.textContent = sub;
+        subTh.style.backgroundColor = '#3498db';
+        subTh.style.color = '#fff';
+        headerRow2.appendChild(subTh);
+      });
+    });
+
+    table.appendChild(headerRow1);
+    table.appendChild(headerRow2);
+
+    // Subjects (from sample image)
+    const subjects = ["S.S","Gujarati","English text","Science","Maths","Hindi","Computer"];
+
+    // Generate rows for each subject
+    subjects.forEach(subject => {
+      let tr = document.createElement('tr');
+      // Subject name cell fixed
+      let subjectTd = document.createElement('td');
+      subjectTd.textContent = subject;
+      subjectTd.style.fontWeight = '600';
+      subjectTd.style.backgroundColor = '#ecf0f1';
+      tr.appendChild(subjectTd);
+
+      // For each month four columns input boxes
+      syllMonths.forEach(() => {
+        ["Course","Completed","Notebook","Workbook"].forEach(type => {
+          let td = document.createElement('td');
+          let input = document.createElement('input');
+          input.type = 'text';
+          input.dataset.type = type.toLowerCase();
+          input.classList.add('cell-input');
+          input.style.width = '100%';
+          input.style.boxSizing = 'border-box';
+          td.appendChild(input);
+          tr.appendChild(td);
+        });
+      });
+      table.appendChild(tr);
+    });
+
+    tableContainer.appendChild(table);
+
+    // Buttons export
+    let btnExport = document.createElement('button');
+    btnExport.textContent = 'Export Data';
+    btnExport.style.marginTop = '15px';
+    btnExport.onclick = () => {
+      exportTableData('new');
+    };
+    contentArea.appendChild(btnExport);
+
+    // Add event listener for validation on input change
+    contentArea.querySelectorAll('input.cell-input').forEach(input => {
+      input.addEventListener('input', validateTable);
+    });
+
+    // Validation function
+    function validateTable() {
+      const rows = table.querySelectorAll('tr');
+      // Skip first two header rows
+      for(let r=2; r<rows.length; r++){
+        let row = rows[r];
+        // Get all inputs in the row
+        let inputs = row.querySelectorAll('input.cell-input');
+        // inputs length is syllMonths.length * 4 (44 here)
+        // validation month by month:
+        for(let m=0; m<syllMonths.length; m++){
+          // index base for the month inputs in row:
+          let baseIndex = m * 4;
+          const courseInput = inputs[baseIndex];
+          const compareInputs = [inputs[baseIndex+1], inputs[baseIndex+2], inputs[baseIndex+3]];
+
+          // For each compareInput check if it contains all words from courseInput
+          const courseValRaw = courseInput.value.trim();
+          // Split words ignoring case
+          const courseWords = courseValRaw.toLowerCase().split(/[\s,;.]+/).filter(w => w.length>0);
+
+          compareInputs.forEach(inp => {
+            const val = inp.value.toLowerCase();
+            // Check for match: any word in course should be contained in val, else mark red
+            // We'll mark green if all non-empty course words present in val
+            let isMatch = courseWords.length === 0 ? false :
+              courseWords.every(w => val.includes(w));
+
+            if(val === '' && courseValRaw === ''){
+              // empty is neutral - no color
+              inp.classList.remove('valid-match','invalid-match');
+            }else if(isMatch){
+              inp.classList.add('valid-match');
+              inp.classList.remove('invalid-match');
+            }else{
+              inp.classList.add('invalid-match');
+              inp.classList.remove('valid-match');
+            }
+          });
+        }
+      }
+    }
+  }
+
+  // Export utility for 'Create New' and 'Update' pages -------------------
+  function exportTableData(mode='new') {
+    const table = document.querySelector('#syllabus-table-new, #syllabus-table-update');
+    if(!table){
+      alert("No table found to export!");
+      return;
+    }
+
+    const classSection = document.getElementById('class-section-input')?.value || document.getElementById('update-class-section-input')?.value || "";
+    const rows = table.querySelectorAll('tr');
+    let data = {
+      classSection: classSection,
+      months: syllMonths,
+      subjects: []
+    };
+
+    // skip first two header rows
+    for(let r=2; r<rows.length; r++){
+      let row = rows[r];
+      let cells = row.querySelectorAll('td');
+      const subject = cells[0].textContent.trim();
+
+      let subjectData = {subject: subject, months: {}};
+      // Each month has 4 columns
+      syllMonths.forEach((month, idx) => {
+        let baseIndex = 1+(idx*4);
+        let course = cells[baseIndex].querySelector('input')?.value.trim() || "";
+        let completed = cells[baseIndex+1].querySelector('input')?.value.trim() || "";
+        let notebook = cells[baseIndex+2].querySelector('input')?.value.trim() || "";
+        let workbook = cells[baseIndex+3].querySelector('input')?.value.trim() || "";
+
+        if (course || completed || notebook || workbook) {
+          subjectData.months[month] = {course, completed, notebook, workbook};
+        }
+      });
+      data.subjects.push(subjectData);
+    }
+
+    const filename = `Syllabus_${mode}_${new Date().toISOString().slice(0,10)}.json`;
+    const fileData = JSON.stringify(data, null, 2);
+    const blob = new Blob([fileData], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+
+    let a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Update Page Content ------------------------------------
+  function updatePage() {
+    contentArea.innerHTML = "";
+
+    let headingDiv = document.createElement('div');
+    headingDiv.id = "update-heading";
+    headingDiv.innerHTML = `
+      <label for="update-file-input"><strong>Import JSON File:</strong></label>
+      <input type="file" id="update-file-input" accept="application/json" class="file-input"/>
+    `;
+    contentArea.appendChild(headingDiv);
+
+    let previewArea = document.createElement('div');
+    previewArea.id = "update-preview";
+    previewArea.className = "preview-container";
+    contentArea.appendChild(previewArea);
+
+    let exportBtn = document.createElement('button');
+    exportBtn.textContent = "Export Updated Data";
+    exportBtn.style.marginTop = "15px";
+    exportBtn.className = "hidden"; // hide initially
+    contentArea.appendChild(exportBtn);
+
+    document.getElementById('update-file-input').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if(!file){
+        alert("No file selected!");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const jsonData = JSON.parse(evt.target.result);
+          if(!jsonData || !jsonData.subjects || !jsonData.months){
+            alert("Invalid data format!");
+            return;
+          }
+          renderUpdateTable(jsonData);
+          exportBtn.classList.remove('hidden');
+        } catch(e){
+          alert("Error parsing JSON: "+ e.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Render imported data to editable table (similar to create new)
+    function renderUpdateTable(data){
+      previewArea.innerHTML = "";
+
+      // Heading input prefilled
+      let headingInputDiv = document.createElement('div');
+      headingInputDiv.innerHTML = `
+        <label for="update-class-section-input">Class / Section Details:</label>
+        <input type="text" id="update-class-section-input" value="${data.classSection || ''}" style="width:250px; margin-bottom:10px;" />
+      `;
+      previewArea.appendChild(headingInputDiv);
+
+      let table = document.createElement('table');
+      table.id = 'syllabus-table-update';
+
+      // Header rows
+      let headerRow1 = document.createElement('tr');
+      let headerRow2 = document.createElement('tr');
+
+      let emptyTh = document.createElement('th');
+      emptyTh.rowSpan = 2;
+      emptyTh.style.width = "140px";
+      emptyTh.textContent = "Subject/Course";
+      headerRow1.appendChild(emptyTh);
+
+      data.months.forEach(month => {
+        let th = document.createElement('th');
+        th.colSpan = 4;
+        th.style.backgroundColor = '#2980b9';
+        th.style.color = 'white';
+        th.textContent = month;
+        headerRow1.appendChild(th);
+
+        ["Course","Completed","Notebook","Workbook"].forEach(sub => {
+          let subTh = document.createElement('th');
+          subTh.textContent = sub;
+          subTh.style.backgroundColor = '#3498db';
+          subTh.style.color = '#fff';
+          headerRow2.appendChild(subTh);
+        });
+      });
+
+      table.appendChild(headerRow1);
+      table.appendChild(headerRow2);
+
+      // Subjects rows
+      data.subjects.forEach(subjectObj => {
+        let tr = document.createElement('tr');
+
+        let subjectTd = document.createElement('td');
+        subjectTd.textContent = subjectObj.subject;
+        subjectTd.style.fontWeight = '600';
+        subjectTd.style.backgroundColor = '#ecf0f1';
+        tr.appendChild(subjectTd);
+
+        data.months.forEach(month => {
+          let monthData = subjectObj.months[month] || {course:"", completed:"", notebook:"", workbook:""};
+          ["course", "completed", "notebook", "workbook"].forEach(type => {
+            let td = document.createElement('td');
+            let input = document.createElement('input');
+            input.type = 'text';
+            input.dataset.type = type;
+            input.classList.add('cell-input');
+            input.style.width = '100%';
+            input.style.boxSizing = 'border-box';
+            input.value = monthData[type] || '';
+            td.appendChild(input);
+            tr.appendChild(td);
+          });
+        });
+
+        table.appendChild(tr);
+      });
+      previewArea.appendChild(table);
+
+      // Add event listeners for validation on input change
+      previewArea.querySelectorAll('input.cell-input').forEach(input => {
+        input.addEventListener('input', validateTable);
+      });
+
+      function validateTable() {
+        const rows = table.querySelectorAll('tr');
+        for(let r=2; r<rows.length; r++){
+          let row = rows[r];
+          let inputs = row.querySelectorAll('input.cell-input');
+          for(let m=0; m<data.months.length; m++){
+            let baseIndex = m*4;
+            const courseInput = inputs[baseIndex];
+            const compareInputs = [inputs[baseIndex+1],inputs[baseIndex+2],inputs[baseIndex+3]];
+
+            const courseValRaw = courseInput.value.trim();
+            const courseWords = courseValRaw.toLowerCase().split(/[\s,;.]+/).filter(w => w.length>0);
+
+            compareInputs.forEach(inp => {
+              const val = inp.value.toLowerCase();
+              let isMatch = courseWords.length === 0 ? false :
+                courseWords.every(w => val.includes(w));
+
+              if(val === '' && courseValRaw === ''){
+                inp.classList.remove('valid-match','invalid-match');
+              }else if(isMatch){
+                inp.classList.add('valid-match');
+                inp.classList.remove('invalid-match');
+              }else{
+                inp.classList.add('invalid-match');
+                inp.classList.remove('valid-match');
+              }
+            });
+          }
+        }
+      }
+
+      validateTable(); // Initial validation
+    }
+
+    exportBtn.onclick = () => {
+      exportTableData('update');
+    }
+  }
+
+  // Add to Database Page ------------------------------------
+  function addToDatabasePage() {
+    contentArea.innerHTML = "";
+
+    // File input and buttons container
+    let container = document.createElement('div');
+    container.innerHTML = `
+      <label for="db-file-input"><strong>Import JSON Files (multiple allowed):</strong></label>
+      <input type="file" id="db-file-input" accept="application/json" multiple class="file-input" />
+      <button id="btn-add-to-db" disabled>Add to Firestore Database</button>
+      <button id="btn-clear-db" style="margin-left: 10px;">Clear Stored Data</button>
+      <div id="db-preview" class="preview-container"></div>
+      <div id="upload-message" class="message"></div>
+    `;
+    contentArea.appendChild(container);
+
+    let importedData = [];  // Keep all imported datasets here for preview & upload
+
+    const fileInput = document.getElementById('db-file-input');
+    const addDbBtn = document.getElementById('btn-add-to-db');
+    const clearBtn = document.getElementById('btn-clear-db');
+    const previewDiv = document.getElementById('db-preview');
+    const uploadMsg = document.getElementById('upload-message');
+
+    fileInput.addEventListener('change', e => {
+      const files = e.target.files;
+      importedData = [];
+      previewDiv.innerHTML = "";
+
+      if(files.length === 0){
+        alert("No files selected!");
+        addDbBtn.disabled = true;
+        return;
+      }
+
+      let readPromises = [];
+      for(let f=0;f<files.length;f++){
+        readPromises.push(new Promise((resolve,reject) => {
+          let reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              let data = JSON.parse(evt.target.result);
+              if(!data.subjects || !data.months){
+                reject("Invalid format in file: "+files[f].name);
+                return;
+              }
+              resolve(data);
+            } catch(err){
+              reject("Error parsing "+files[f].name+": "+err.message);
+            }
+          }
+          reader.readAsText(files[f]);
+        }));
+      }
+
+      Promise.allSettled(readPromises).then(results => {
+        let errorOccured = false;
+        results.forEach(res => {
+          if(res.status === 'fulfilled'){
+            importedData.push(res.value);
+          } else {
+            errorOccured = true;
+            alert(res.reason);
+          }
+        });
+
+        if(importedData.length>0){
+          renderDbPreview(importedData);
+          addDbBtn.disabled = false;
+          uploadMsg.textContent = `Loaded ${importedData.length} file(s) ready to add to database.`;
+        } else {
+          addDbBtn.disabled = true;
+          uploadMsg.textContent = "";
+        }
+      });
+    });
+
+    clearBtn.onclick = async () => {
+      if(confirm("Are you sure? This will DELETE all stored syllabus tracking data!")){
+        try{
+          let collRef = db.collection('syllabusTracking');
+          let snapshot = await collRef.get();
+          let batch = db.batch();
+          snapshot.forEach(doc => {
+            batch.delete(doc.ref);
+          });
+          await batch.commit();
+          previewDiv.innerHTML = "";
+          addDbBtn.disabled = true;
+          uploadMsg.textContent = "All data cleared from Firestore.";
+          alert('All data cleared.');
+        } catch(error){
+          alert("Error clearing database: "+error.message);
+        }
+      }
+    }
+
+    async function renderDbPreview(dataArr){
+      previewDiv.innerHTML = "";
+      dataArr.forEach((data, idx) => {
+        let div = document.createElement('div');
+        div.style.border = "1px solid #2980b9";
+        div.style.margin = "10px 0";
+        div.style.padding = "10px";
+        div.style.backgroundColor = "#d6eaf8";
+        div.innerHTML = `<strong>File ${idx+1} - Class/Section: ${data.classSection || ''}</strong>`;
+
+        let table = document.createElement('table');
+
+        let headerRow1 = document.createElement('tr');
+        let headerRow2 = document.createElement('tr');
+        let emptyTh = document.createElement('th');
+        emptyTh.rowSpan = 2;
+        emptyTh.style.width = "140px";
+        emptyTh.textContent = "Subject/Course";
+        headerRow1.appendChild(emptyTh);
+
+        data.months.forEach(month => {
+          let th = document.createElement('th');
+          th.colSpan = 4;
+          th.style.backgroundColor = '#2980b9';
+          th.style.color = 'white';
+          th.textContent = month;
+          headerRow1.appendChild(th);
+
+          ["Course","Completed","Notebook","Workbook"].forEach(sub => {
+            let subTh = document.createElement('th');
+            subTh.textContent = sub;
+            subTh.style.backgroundColor = '#3498db';
+            subTh.style.color = '#fff';
+            headerRow2.appendChild(subTh);
+          });
+        });
+
+        table.appendChild(headerRow1);
+        table.appendChild(headerRow2);
+
+        data.subjects.forEach(subjectObj => {
+          let tr = document.createElement('tr');
+          let subjectTd = document.createElement('td');
+          subjectTd.textContent = subjectObj.subject;
+          subjectTd.style.fontWeight = '600';
+          subjectTd.style.backgroundColor = '#ecf0f1';
+          tr.appendChild(subjectTd);
+
+          data.months.forEach(month => {
+            let monthData = subjectObj.months[month] || {course:"", completed:"", notebook:"", workbook:""};
+            ["course", "completed", "notebook", "workbook"].forEach(type => {
+              let td = document.createElement('td');
+              td.textContent = monthData[type] || '';
+              tr.appendChild(td);
+            });
+          });
+          table.appendChild(tr);
+        });
+        div.appendChild(table);
+        previewDiv.appendChild(div);
+      });
+    }
+
+    // On click add to Firestore
+    addDbBtn.onclick = async () => {
+      if(importedData.length === 0){
+        alert("No data to upload.");
+        return;
+      }
+      addDbBtn.disabled = true;
+      uploadMsg.textContent = "Uploading data to Firestore...";
+      try {
+        for(let data of importedData){
+          await db.collection('syllabusTracking').add(data);
+        }
+        uploadMsg.textContent = "Upload successful!";
+        alert('Data added to Firestore successfully.');
+      } catch(error){
+        uploadMsg.textContent = "";
+        alert('Error uploading data: '+error.message);
+      }
+      addDbBtn.disabled = false;
+    }
+  }
+
+  // Load page based on button pressed
+  document.getElementById('btn-create-new').onclick = createNewPage;
+  document.getElementById('btn-update').onclick = updatePage;
+  document.getElementById('btn-add-db').onclick = addToDatabasePage;
+
+  // On load default page
+  createNewPage();
+
+</script>
+</body>
+</html>
